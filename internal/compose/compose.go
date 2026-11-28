@@ -69,7 +69,7 @@ func Build(device model.Device, policy model.Policy, nodes []model.Node) ([]byte
 		}
 		tags["direct"] = true
 	}
-	countryNodes := make(map[string][]string)
+	countryNodes := make(map[string][]model.Node)
 	sorted := append([]model.Node(nil), nodes...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Tag < sorted[j].Tag })
 	nodeResolvers, err := addNodeDNS(base, sorted)
@@ -85,7 +85,7 @@ func Build(device model.Device, policy model.Policy, nodes []model.Node) ([]byte
 		if country == "" {
 			country = "OTHER"
 		}
-		countryNodes[country] = append(countryNodes[country], node.Tag)
+		countryNodes[country] = append(countryNodes[country], node)
 		if rawTag, ok := node.Outbound["tag"]; ok {
 			if tag, valid := rawTag.(string); !valid || tag != node.Tag {
 				return nil, errors.New("node outbound tag mismatch")
@@ -132,10 +132,6 @@ func Build(device model.Device, policy model.Policy, nodes []model.Node) ([]byte
 	selector := func(tag string, choices []string, selected string) map[string]any {
 		return map[string]any{"type": "selector", "tag": tag, "outbounds": choices, "default": selected, "interrupt_exist_connections": true}
 	}
-	all := make([]string, 0, len(sorted))
-	for _, node := range sorted {
-		all = append(all, node.Tag)
-	}
 	mainChoices := []string{"auto"}
 	for _, country := range countries {
 		mainChoices = append(mainChoices, "country-"+country)
@@ -149,14 +145,15 @@ func Build(device model.Device, policy model.Policy, nodes []model.Node) ([]byte
 	}
 	// Keep the primary groups first in clients that follow outbound order.
 	outbounds = append(outbounds[groupsStart:], outbounds[:groupsStart]...)
-	if err := add("auto", urltest("auto", all)); err != nil {
+	if err := add("auto", urltest("auto", filterURLTest(sorted, policy.URLTestExclude))); err != nil {
 		return nil, err
 	}
 	for _, country := range countries {
 		countryTag := "country-" + country
 		countryAuto := countryTag + "-auto"
-		choices := append([]string{countryAuto}, countryNodes[country]...)
-		if err := add(countryAuto, urltest(countryAuto, countryNodes[country])); err != nil {
+		allCountryTags := nodeTags(countryNodes[country])
+		choices := append([]string{countryAuto}, allCountryTags...)
+		if err := add(countryAuto, urltest(countryAuto, filterURLTest(countryNodes[country], policy.URLTestExclude))); err != nil {
 			return nil, err
 		}
 		if err := add(countryTag, selector(countryTag, choices, countryAuto)); err != nil {
@@ -258,6 +255,47 @@ func Build(device model.Device, policy model.Policy, nodes []model.Node) ([]byte
 		return nil, err
 	}
 	return result, nil
+}
+
+func nodeTags(nodes []model.Node) []string {
+	tags := make([]string, 0, len(nodes))
+	for _, node := range nodes {
+		tags = append(tags, node.Tag)
+	}
+	return tags
+}
+
+// filterURLTest excludes nodes matching any non-empty case-insensitive substring
+// in exclude from urltest candidates, falling back to all nodes if none remain.
+func filterURLTest(nodes []model.Node, exclude []string) []string {
+	patterns := make([]string, 0, len(exclude))
+	for _, raw := range exclude {
+		if trimmed := strings.TrimSpace(raw); trimmed != "" {
+			patterns = append(patterns, strings.ToLower(trimmed))
+		}
+	}
+	if len(patterns) == 0 {
+		return nodeTags(nodes)
+	}
+	filtered := make([]string, 0, len(nodes))
+	for _, node := range nodes {
+		tagLower := strings.ToLower(node.Tag)
+		nameLower := strings.ToLower(node.Name)
+		excluded := false
+		for _, pattern := range patterns {
+			if strings.Contains(tagLower, pattern) || strings.Contains(nameLower, pattern) {
+				excluded = true
+				break
+			}
+		}
+		if !excluded {
+			filtered = append(filtered, node.Tag)
+		}
+	}
+	if len(filtered) == 0 {
+		return nodeTags(nodes)
+	}
+	return filtered
 }
 
 func object(data json.RawMessage) (map[string]json.RawMessage, error) {

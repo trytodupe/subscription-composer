@@ -248,3 +248,36 @@ func TestCheckRedactsCredentialsAndCleansTempfile(t *testing.T) {
 		t.Fatalf("temporary file left behind: %v %v", files, err)
 	}
 }
+
+func TestURLTestExcludeFiltersAutoGroupsAndPreservesSelectors(t *testing.T) {
+	device, policy, _ := fixture()
+	policy.URLTestExclude = []string{"免费", "  ", "trial"}
+	nodes := []model.Node{
+		{Tag: "ikuuu / JP-Free", Name: "免费-日本6", Country: "JP", Outbound: map[string]any{"type": "socks", "server": "free.example", "server_port": 1080}},
+		{Tag: "ikuuu / JP-Pro", Name: "日本-Pro", Country: "JP", Outbound: map[string]any{"type": "socks", "server": "pro.example", "server_port": 1080}},
+		{Tag: "ikuuu / US-Trial", Name: "US-Trial-1", Country: "US", Outbound: map[string]any{"type": "socks", "server": "trial.example", "server_port": 1080}},
+	}
+	data, err := Build(device, policy, nodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	outbounds := decode(t, data)["outbounds"].([]any)
+	byTag := map[string]map[string]any{}
+	for _, raw := range outbounds {
+		entry := raw.(map[string]any)
+		byTag[entry["tag"].(string)] = entry
+	}
+	if !reflect.DeepEqual(byTag["auto"]["outbounds"], []any{"ikuuu / JP-Pro"}) {
+		t.Fatalf("unexpected auto urltest outbounds: %v", byTag["auto"]["outbounds"])
+	}
+	if !reflect.DeepEqual(byTag["country-JP-auto"]["outbounds"], []any{"ikuuu / JP-Pro"}) {
+		t.Fatalf("unexpected country-JP-auto outbounds: %v", byTag["country-JP-auto"]["outbounds"])
+	}
+	if !reflect.DeepEqual(byTag["country-JP"]["outbounds"], []any{"country-JP-auto", "ikuuu / JP-Free", "ikuuu / JP-Pro"}) {
+		t.Fatalf("selector should still include excluded nodes: %v", byTag["country-JP"]["outbounds"])
+	}
+	// US only has excluded nodes, so country-US-auto must fall back to all US nodes.
+	if !reflect.DeepEqual(byTag["country-US-auto"]["outbounds"], []any{"ikuuu / US-Trial"}) {
+		t.Fatalf("expected fallback to all US nodes when all excluded: %v", byTag["country-US-auto"]["outbounds"])
+	}
+}

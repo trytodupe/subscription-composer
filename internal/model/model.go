@@ -33,6 +33,7 @@ type Policy struct {
 	DirectRuleSets   []string          `json:"direct_rule_sets,omitempty"`
 	TestURL          string            `json:"test_url,omitempty"`
 	TestInterval     string            `json:"test_interval,omitempty"`
+	URLTestExclude   []string          `json:"urltest_exclude,omitempty"`
 }
 
 type Device struct {
