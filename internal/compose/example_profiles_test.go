@@ -15,15 +15,16 @@ func TestExampleDeviceProfiles(t *testing.T) {
 	t.Setenv("SUBCOMPOSE_ANDROID_TOKEN", "android-example-token-at-least-24-bytes")
 	t.Setenv("SUBCOMPOSE_LAPTOP_TOKEN", "laptop-example-token-at-least-24-bytes")
 	t.Setenv("SUBCOMPOSE_LINUX_TOKEN", "linux-example-token-at-least-24-bytes")
-	for _, device := range []string{"MACOS", "LINUX", "LAPTOP"} {
+	t.Setenv("SUBCOMPOSE_ANDY_NIXOS_TOKEN", "andy-nixos-example-token-at-least-24-bytes")
+	for _, device := range []string{"MACOS", "LINUX", "LAPTOP", "ANDY_NIXOS"} {
 		t.Setenv("SUBCOMPOSE_"+device+"_API_SECRET", device+"-api-secret-at-least-24-bytes")
 	}
 	cfg, err := config.Load(filepath.Join("..", "..", "examples", "config.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Devices) != 4 {
-		t.Fatalf("expected four device profiles, got %d", len(cfg.Devices))
+	if len(cfg.Devices) != 5 {
+		t.Fatalf("expected five device profiles, got %d", len(cfg.Devices))
 	}
 	_, _, nodes := fixture()
 	for _, device := range cfg.Devices {
@@ -64,6 +65,30 @@ func TestExampleDeviceProfiles(t *testing.T) {
 			if device.Platform == "linux" {
 				if tun["type"] != "tun" || tun["interface_name"] != "sb-tun" || tun["auto_route"] != true {
 					t.Fatal("Linux profile must configure TUN routing")
+				}
+			}
+			if device.ID == "andy-nixos" {
+				hasTproxy := false
+				for _, raw := range profile["inbounds"].([]any) {
+					if inb := raw.(map[string]any); inb["tag"] == "tproxy-game" && inb["type"] == "tproxy" {
+						hasTproxy = true
+					}
+				}
+				if !hasTproxy {
+					t.Fatal("andy-nixos profile must include tproxy-game inbound")
+				}
+				hasLeigod, hasGame := false, false
+				for _, raw := range profile["outbounds"].([]any) {
+					out := raw.(map[string]any)
+					if out["tag"] == "leigod" && out["type"] == "socks" {
+						hasLeigod = true
+					}
+					if out["tag"] == "game" && out["type"] == "selector" {
+						hasGame = true
+					}
+				}
+				if !hasLeigod || !hasGame {
+					t.Fatal("andy-nixos profile must include leigod socks outbound and game selector")
 				}
 			}
 			listen := "127.0.0.1"

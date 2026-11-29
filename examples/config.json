@@ -497,6 +497,137 @@
           }
         }
       }
+    },
+    {
+      "id": "andy-nixos",
+      "platform": "linux",
+      "token": "env:SUBCOMPOSE_ANDY_NIXOS_TOKEN",
+      "remote_control": {
+        "secret": "env:SUBCOMPOSE_ANDY_NIXOS_API_SECRET"
+      },
+      "base": {
+        "log": {
+          "level": "info",
+          "timestamp": true
+        },
+        "inbounds": [
+          {
+            "type": "tun",
+            "tag": "tun-in",
+            "address": [
+              "172.19.0.1/30",
+              "fdfe:dcba:9876::1/126"
+            ],
+            "auto_route": true,
+            "mtu": 1500,
+            "stack": "mixed",
+            "interface_name": "sb-tun",
+            "strict_route": false
+          },
+          {
+            "type": "tproxy",
+            "tag": "tproxy-game",
+            "listen": "127.0.0.1",
+            "listen_port": 7895
+          }
+        ],
+        "outbounds": [
+          {
+            "type": "direct",
+            "tag": "direct"
+          },
+          {
+            "type": "socks",
+            "tag": "leigod",
+            "server": "10.200.1.1",
+            "server_port": 1080
+          },
+          {
+            "type": "selector",
+            "tag": "game",
+            "outbounds": [
+              "leigod",
+              "direct",
+              "main"
+            ],
+            "default": "leigod",
+            "interrupt_exist_connections": true
+          }
+        ],
+        "dns": {
+          "servers": [
+            {
+              "type": "udp",
+              "tag": "bootstrap",
+              "server": "223.5.5.5"
+            },
+            {
+              "type": "local",
+              "tag": "campus-dns"
+            },
+            {
+              "type": "https",
+              "tag": "direct-dns",
+              "server": "dns.alidns.com",
+              "domain_resolver": "bootstrap"
+            },
+            {
+              "type": "https",
+              "tag": "proxy-dns",
+              "server": "cloudflare-dns.com",
+              "domain_resolver": "bootstrap",
+              "detour": "main"
+            }
+          ],
+          "rules": [
+            {
+              "domain_suffix": [
+                "campus.example.edu"
+              ],
+              "action": "route",
+              "server": "campus-dns"
+            },
+            {
+              "rule_set": [
+                "geosite-cn"
+              ],
+              "action": "route",
+              "server": "direct-dns"
+            }
+          ],
+          "final": "proxy-dns"
+        },
+        "route": {
+          "auto_detect_interface": true,
+          "default_domain_resolver": "bootstrap",
+          "rules": [
+            {
+              "action": "sniff"
+            },
+            {
+              "protocol": "dns",
+              "action": "hijack-dns"
+            },
+            {
+              "ip_is_private": true,
+              "action": "route",
+              "outbound": "direct"
+            },
+            {
+              "inbound": [
+                "tproxy-game"
+              ],
+              "action": "route",
+              "outbound": "game"
+            }
+          ]
+        },
+        "experimental": {
+          "cache_file": {
+            "enabled": true
+          }
+        }
+      }
     }
   ]
 }
