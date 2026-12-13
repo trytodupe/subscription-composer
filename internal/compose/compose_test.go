@@ -90,7 +90,7 @@ func TestBuildPreservesInfrastructureAndOrdersPolicies(t *testing.T) {
 	if len(byTag) != 10 || byTag["direct"]["type"] != "direct" {
 		t.Fatalf("unexpected outbounds %v", byTag)
 	}
-	if !reflect.DeepEqual(byTag["main"]["outbounds"], []any{"auto", "country-JP", "country-OTHER"}) || !reflect.DeepEqual(byTag["regional"]["outbounds"], []any{"main", "country-JP", "country-OTHER"}) {
+	if !reflect.DeepEqual(byTag["main"]["outbounds"], []any{"auto", "country-JP", "country-OTHER", "direct"}) || !reflect.DeepEqual(byTag["regional"]["outbounds"], []any{"main", "country-JP", "country-OTHER", "direct"}) {
 		t.Fatal("incorrect shared selectors")
 	}
 	if !reflect.DeepEqual(byTag["country-JP"]["outbounds"], []any{"country-JP-auto", "node-jp"}) || byTag["country-JP"]["interrupt_exist_connections"] != true {
@@ -279,5 +279,55 @@ func TestURLTestExcludeFiltersAutoGroupsAndPreservesSelectors(t *testing.T) {
 	// US only has excluded nodes, so country-US-auto must fall back to all US nodes.
 	if !reflect.DeepEqual(byTag["country-US-auto"]["outbounds"], []any{"ikuuu / US-Trial"}) {
 		t.Fatalf("expected fallback to all US nodes when all excluded: %v", byTag["country-US-auto"]["outbounds"])
+	}
+}
+
+func TestPolicyDNSRulesAppendAfterBaseAndValidate(t *testing.T) {
+	device, policy, nodes := fixture()
+	var baseObj map[string]any
+	if err := json.Unmarshal(device.Base, &baseObj); err != nil {
+		t.Fatal(err)
+	}
+	baseObj["dns"].(map[string]any)["rules"] = []any{
+		map[string]any{"domain_suffix": []string{"base.example"}, "action": "route", "server": "local"},
+	}
+	device.Base, _ = json.Marshal(baseObj)
+
+	policy.DNSRules = []json.RawMessage{
+		json.RawMessage(`{"domain_suffix":["qpic.cn"],"action":"route","server":"local"}`),
+		json.RawMessage(`{"rule_set":["local-set"],"action":"route","server":"local"}`),
+	}
+	data, err := Build(device, policy, nodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dns := decode(t, data)["dns"].(map[string]any)
+	rules := dns["rules"].([]any)
+	if len(rules) != 3 {
+		t.Fatalf("expected 1 base dns rule plus 2 policy dns rules, got %d", len(rules))
+	}
+	first := rules[0].(map[string]any)
+	if !reflect.DeepEqual(first["domain_suffix"], []any{"base.example"}) {
+		t.Fatalf("expected base dns rule first, got %v", first)
+	}
+	second := rules[1].(map[string]any)
+	if !reflect.DeepEqual(second["domain_suffix"], []any{"qpic.cn"}) {
+		t.Fatalf("expected policy dns rule appended after base rules, got %v", second)
+	}
+
+	// Unknown server reference in policy.dns_rules must be rejected by validate().
+	badPolicy := policy
+	badPolicy.DNSRules = []json.RawMessage{
+		json.RawMessage(`{"domain_suffix":["example.com"],"action":"route","server":"missing-dns"}`),
+	}
+	if _, err := Build(device, badPolicy, nodes); err == nil {
+		t.Fatal("expected unknown dns server reference in policy.dns_rules to fail")
+	}
+
+	// Non-object entry in policy.dns_rules must be rejected.
+	invalidPolicy := policy
+	invalidPolicy.DNSRules = []json.RawMessage{json.RawMessage(`"not-an-object"`)}
+	if _, err := Build(device, invalidPolicy, nodes); err == nil {
+		t.Fatal("expected non-object policy.dns_rules entry to fail")
 	}
 }

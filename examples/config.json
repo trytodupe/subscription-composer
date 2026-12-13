@@ -1,7 +1,7 @@
 {
   "listen": "127.0.0.1:8080",
   "snapshot_dir": "../state",
-  "refresh_timeout": "20s",
+  "refresh_timeout": "60s",
   "debounce": "2s",
   "check_binary": "sing-box",
   "sources": [
@@ -17,7 +17,8 @@
       "demo/US Demo": "US"
     },
     "direct_domains": [
-      "campus.example.edu"
+      "campus.example.edu",
+      "qpic.cn"
     ],
     "direct_cidrs": [],
     "regional_domains": [
@@ -26,21 +27,100 @@
       "gstatic.com",
       "googleusercontent.com"
     ],
+    "dns_rules": [
+      {
+        "domain_suffix": [
+          "campus.example.edu"
+        ],
+        "action": "route",
+        "server": "campus-dns"
+      },
+      {
+        "rule_set": [
+          "geosite-private"
+        ],
+        "action": "route",
+        "server": "campus-dns"
+      },
+      {
+        "domain_suffix": [
+          "qpic.cn"
+        ],
+        "action": "route",
+        "server": "direct-dns"
+      },
+      {
+        "rule_set": [
+          "geosite-steam-cn",
+          "geosite-apple-cn",
+          "geosite-microsoft-cn",
+          "geosite-games-cn"
+        ],
+        "action": "route",
+        "server": "direct-dns"
+      },
+      {
+        "rule_set": [
+          "geosite-openai",
+          "geosite-anthropic",
+          "geosite-google-gemini",
+          "geosite-google",
+          "geosite-youtube",
+          "geosite-github",
+          "geosite-telegram",
+          "geosite-geolocation-not-cn"
+        ],
+        "action": "route",
+        "server": "proxy-dns"
+      },
+      {
+        "rule_set": [
+          "geosite-cn"
+        ],
+        "action": "route",
+        "server": "direct-dns"
+      }
+    ],
     "rules": [
       {
         "rule_set": [
-          "geosite-google"
+          "geosite-private",
+          "geosite-steam-cn",
+          "geosite-apple-cn",
+          "geosite-microsoft-cn",
+          "geosite-games-cn"
+        ],
+        "action": "route",
+        "outbound": "direct"
+      },
+      {
+        "rule_set": [
+          "geosite-google",
+          "geosite-google-gemini",
+          "geosite-openai",
+          "geosite-anthropic"
         ],
         "action": "route",
         "outbound": "regional"
+      },
+      {
+        "rule_set": [
+          "geosite-youtube",
+          "geosite-github",
+          "geosite-telegram",
+          "geoip-telegram",
+          "geosite-geolocation-not-cn"
+        ],
+        "action": "route",
+        "outbound": "main"
       }
     ],
     "rule_sets": [
       {
         "type": "remote",
-        "tag": "geosite-google",
+        "tag": "geosite-private",
         "format": "binary",
-        "url": "https://raw.githubusercontent.com/2dust/sing-box-rules/rule-set-geosite/geosite-google.srs",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/private.srs",
         "update_interval": "24h",
         "download_detour": "direct"
       },
@@ -48,7 +128,39 @@
         "type": "remote",
         "tag": "geosite-cn",
         "format": "binary",
-        "url": "https://raw.githubusercontent.com/2dust/sing-box-rules/rule-set-geosite/geosite-cn.srs",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/cn.srs",
+        "update_interval": "24h",
+        "download_detour": "direct"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-steam-cn",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/steam@cn.srs",
+        "update_interval": "24h",
+        "download_detour": "direct"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-apple-cn",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/apple@cn.srs",
+        "update_interval": "24h",
+        "download_detour": "direct"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-microsoft-cn",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/microsoft@cn.srs",
+        "update_interval": "24h",
+        "download_detour": "direct"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-games-cn",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/category-games@cn.srs",
         "update_interval": "24h",
         "download_detour": "direct"
       },
@@ -56,7 +168,79 @@
         "type": "remote",
         "tag": "geoip-cn",
         "format": "binary",
-        "url": "https://raw.githubusercontent.com/2dust/sing-box-rules/rule-set-geoip/geoip-cn.srs",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/cn.srs",
+        "update_interval": "24h",
+        "download_detour": "direct"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-google",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/google.srs",
+        "update_interval": "24h",
+        "download_detour": "direct"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-google-gemini",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/google-gemini.srs",
+        "update_interval": "24h",
+        "download_detour": "direct"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-openai",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/openai.srs",
+        "update_interval": "24h",
+        "download_detour": "direct"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-anthropic",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/anthropic.srs",
+        "update_interval": "24h",
+        "download_detour": "direct"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-youtube",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/youtube.srs",
+        "update_interval": "24h",
+        "download_detour": "direct"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-github",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/github.srs",
+        "update_interval": "24h",
+        "download_detour": "direct"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-telegram",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/telegram.srs",
+        "update_interval": "24h",
+        "download_detour": "direct"
+      },
+      {
+        "type": "remote",
+        "tag": "geoip-telegram",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/telegram.srs",
+        "update_interval": "24h",
+        "download_detour": "direct"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-geolocation-not-cn",
+        "format": "binary",
+        "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/geolocation-!cn.srs",
         "update_interval": "24h",
         "download_detour": "direct"
       }
@@ -126,22 +310,7 @@
               "detour": "main"
             }
           ],
-          "rules": [
-            {
-              "domain_suffix": [
-                "campus.example.edu"
-              ],
-              "action": "route",
-              "server": "campus-dns"
-            },
-            {
-              "rule_set": [
-                "geosite-cn"
-              ],
-              "action": "route",
-              "server": "direct-dns"
-            }
-          ],
+          "rules": [],
           "final": "proxy-dns"
         },
         "route": {
@@ -241,20 +410,6 @@
               "preferred_by": "tailnet-dns",
               "action": "route",
               "server": "tailnet-dns"
-            },
-            {
-              "domain_suffix": [
-                "campus.example.edu"
-              ],
-              "action": "route",
-              "server": "campus-dns"
-            },
-            {
-              "rule_set": [
-                "geosite-cn"
-              ],
-              "action": "route",
-              "server": "direct-dns"
             }
           ],
           "final": "proxy-dns"
@@ -354,22 +509,7 @@
               "detour": "main"
             }
           ],
-          "rules": [
-            {
-              "domain_suffix": [
-                "campus.example.edu"
-              ],
-              "action": "route",
-              "server": "campus-dns"
-            },
-            {
-              "rule_set": [
-                "geosite-cn"
-              ],
-              "action": "route",
-              "server": "direct-dns"
-            }
-          ],
+          "rules": [],
           "final": "proxy-dns"
         },
         "route": {
@@ -455,22 +595,7 @@
               "detour": "main"
             }
           ],
-          "rules": [
-            {
-              "domain_suffix": [
-                "campus.example.edu"
-              ],
-              "action": "route",
-              "server": "campus-dns"
-            },
-            {
-              "rule_set": [
-                "geosite-cn"
-              ],
-              "action": "route",
-              "server": "direct-dns"
-            }
-          ],
+          "rules": [],
           "final": "proxy-dns"
         },
         "route": {
@@ -579,22 +704,7 @@
               "detour": "main"
             }
           ],
-          "rules": [
-            {
-              "domain_suffix": [
-                "campus.example.edu"
-              ],
-              "action": "route",
-              "server": "campus-dns"
-            },
-            {
-              "rule_set": [
-                "geosite-cn"
-              ],
-              "action": "route",
-              "server": "direct-dns"
-            }
-          ],
+          "rules": [],
           "final": "proxy-dns"
         },
         "route": {

@@ -136,6 +136,7 @@ func Build(device model.Device, policy model.Policy, nodes []model.Node) ([]byte
 	for _, country := range countries {
 		mainChoices = append(mainChoices, "country-"+country)
 	}
+	mainChoices = append(mainChoices, "direct")
 	groupsStart := len(outbounds)
 	if err := add("main", selector("main", mainChoices, "auto")); err != nil {
 		return nil, err
@@ -230,6 +231,25 @@ func Build(device model.Device, policy model.Policy, nodes []model.Node) ([]byte
 	}
 	route["final"] = json.RawMessage(`"main"`)
 	base["route"], _ = json.Marshal(route)
+
+	if len(policy.DNSRules) > 0 {
+		dns, err := nested(base, "dns")
+		if err != nil {
+			return nil, err
+		}
+		dnsRules, err := array(dns, "rules")
+		if err != nil {
+			return nil, err
+		}
+		for _, rule := range policy.DNSRules {
+			if _, err := object(rule); err != nil {
+				return nil, errors.New("policy dns rule must be an object")
+			}
+			dnsRules = append(dnsRules, rule)
+		}
+		dns["rules"], _ = json.Marshal(dnsRules)
+		base["dns"], _ = json.Marshal(dns)
+	}
 
 	experimental, err := nested(base, "experimental")
 	if err != nil {

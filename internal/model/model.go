@@ -28,6 +28,7 @@ type Policy struct {
 	RegionalDomains  []string          `json:"regional_domains,omitempty"`
 	DirectDomains    []string          `json:"direct_domains,omitempty"`
 	DirectCIDRs      []string          `json:"direct_cidrs,omitempty"`
+	DNSRules         []json.RawMessage `json:"dns_rules,omitempty"`
 	Rules            []json.RawMessage `json:"rules,omitempty"`
 	RuleSets         []json.RawMessage `json:"rule_sets,omitempty"`
 	DirectRuleSets   []string          `json:"direct_rule_sets,omitempty"`
